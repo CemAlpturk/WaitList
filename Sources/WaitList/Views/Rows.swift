@@ -5,6 +5,10 @@ import WaitListCore
 struct ItemActions {
     var decide: (Item, Outcome) -> Void
     var extend: (Item) -> Void
+    /// "Want it": approve without buying yet.
+    var approve: (Item) -> Void
+    /// Takes back an approval.
+    var unapprove: (Item) -> Void
     var edit: (Item) -> Void
     /// Asks for confirmation first.
     var delete: (Item) -> Void
@@ -29,10 +33,26 @@ struct UndecidedItemMenu: View {
             Menu("Decide Now") {
                 // Same wording as the notification buttons.
                 Button("Skip it") { actions.decide(item, .skipped) }
+                Button("Want it") { actions.approve(item) }
                 Button("Bought it") { actions.decide(item, .bought) }
             }
         }
         Button("Wait \(NotificationPlan.extendDays) more days") { actions.extend(item) }
+        Divider()
+        Button("Edit…") { actions.edit(item) }
+        Button("Delete…", role: .destructive) { actions.delete(item) }
+    }
+}
+
+/// Menu items for an approved item, shared by the `⋯` menu and the context menu.
+struct ApprovedItemMenu: View {
+    let item: Item
+    let actions: ItemActions
+
+    var body: some View {
+        Button("Bought it") { actions.decide(item, .bought) }
+        Button("Changed my mind") { actions.decide(item, .skipped) }
+        Button("Undo Approval") { actions.unapprove(item) }
         Divider()
         Button("Edit…") { actions.edit(item) }
         Button("Delete…", role: .destructive) { actions.delete(item) }
@@ -53,7 +73,7 @@ struct DecidedItemMenu: View {
 
 // MARK: Ready to decide
 
-/// A due item: what it is, how long it waited, the two decision buttons and a quiet "wait longer".
+/// A due item: what it is, how long it waited, the three decision buttons and a quiet "wait longer".
 struct DueRow: View {
     let item: Item
     let actions: ItemActions
@@ -115,6 +135,15 @@ struct DueRow: View {
                     .tint(.saved)
                     .help("You don't need it. Its price goes to your history as money saved.")
                     .accessibilityLabel("Skip \(item.name)")
+
+                    Button {
+                        actions.approve(item)
+                    } label: {
+                        Text("Want it").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .help("You still want it but haven't bought it yet. It moves to Approved.")
+                    .accessibilityLabel("Want \(item.name)")
 
                     Button {
                         actions.decide(item, .bought)
@@ -197,6 +226,60 @@ struct WaitingRow: View {
         .contentShape(Rectangle())
         .contextMenu {
             UndecidedItemMenu(item: item, actions: actions)
+        }
+    }
+}
+
+// MARK: Approved
+
+/// An approved item: name, price, how long ago it was approved and a small "Bought it" button.
+struct ApprovedRow: View {
+    let item: Item
+    let actions: ItemActions
+    @Environment(ItemStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(item.name)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .help(item.tooltip)
+                if let url = item.noteURL {
+                    LinkButton(url: url)
+                }
+                Spacer(minLength: 6)
+                if let price = item.price {
+                    Text(Format.price(price, currencyCode: settings.currencyCode))
+                        .font(.callout)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                MoreMenu(itemName: item.name) {
+                    ApprovedItemMenu(item: item, actions: actions)
+                }
+            }
+            HStack(spacing: 10) {
+                Text(Format.approved(item, now: store.now, calendar: store.calendar))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Button("Bought it") { actions.decide(item, .bought) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("You bought it.")
+                    .accessibilityLabel("Bought \(item.name)")
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .contextMenu {
+            ApprovedItemMenu(item: item, actions: actions)
         }
     }
 }

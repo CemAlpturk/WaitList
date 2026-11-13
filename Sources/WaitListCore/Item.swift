@@ -12,6 +12,8 @@ public enum Phase: Hashable, Sendable {
     case waiting
     /// The waiting period has ended and the user has not decided yet.
     case due
+    /// The user said yes ("Want it") but has not bought it yet. Not final: it can still be bought or skipped.
+    case approved
     /// The user has decided.
     case decided(Outcome)
 }
@@ -36,11 +38,14 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
     public var decidedAt: Date?
     /// How many times "wait longer" was used.
     public var extensionCount: Int
+    /// When the user approved the item ("Want it"), or nil. Kept after the item is bought or skipped,
+    /// so the history can tell an approved purchase from an immediate one.
+    public var approvedAt: Date?
 
     /// Creates an item. Usually you call `ItemStore.add` instead, which fills in the dates for you.
     public init(id: UUID = UUID(), name: String, price: Decimal? = nil, note: String? = nil,
                 createdAt: Date, decideAt: Date, outcome: Outcome? = nil, decidedAt: Date? = nil,
-                extensionCount: Int = 0) {
+                extensionCount: Int = 0, approvedAt: Date? = nil) {
         self.id = id
         self.name = name
         self.price = price
@@ -50,6 +55,7 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
         self.outcome = outcome
         self.decidedAt = decidedAt
         self.extensionCount = extensionCount
+        self.approvedAt = approvedAt
     }
 
     /// True once the user has marked the item bought or skipped.
@@ -57,10 +63,29 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
         outcome != nil
     }
 
-    /// The item's state at `now`: decided if it has an outcome, otherwise due once `decideAt` has been reached, otherwise waiting.
+    /// True once the user has approved the item, whether or not it has been bought or skipped since.
+    public var wasApproved: Bool {
+        approvedAt != nil
+    }
+
+    /// True if the user approved the item and has not bought or skipped it yet.
+    public var isApproved: Bool {
+        approvedAt != nil && outcome == nil
+    }
+
+    /// True if the item still needs a verdict: not decided and not approved.
+    public var isPendingVerdict: Bool {
+        outcome == nil && approvedAt == nil
+    }
+
+    /// The item's state at `now`: decided if it has an outcome, approved if the user said yes,
+    /// otherwise due once `decideAt` has been reached, otherwise waiting.
     public func phase(at now: Date) -> Phase {
         if let outcome {
             return .decided(outcome)
+        }
+        if approvedAt != nil {
+            return .approved
         }
         return decideAt <= now ? .due : .waiting
     }
@@ -110,10 +135,10 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
     // MARK: Codable
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, price, note, createdAt, decideAt, outcome, decidedAt, extensionCount
+        case id, name, price, note, createdAt, decideAt, outcome, decidedAt, extensionCount, approvedAt
     }
 
-    /// Decodes an item. Optional fields and `extensionCount` may be missing (older files).
+    /// Decodes an item. Optional fields, `extensionCount` and `approvedAt` may be missing (older files).
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
@@ -125,5 +150,6 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
         outcome = try container.decodeIfPresent(Outcome.self, forKey: .outcome)
         decidedAt = try container.decodeIfPresent(Date.self, forKey: .decidedAt)
         extensionCount = try container.decodeIfPresent(Int.self, forKey: .extensionCount) ?? 0
+        approvedAt = try container.decodeIfPresent(Date.self, forKey: .approvedAt)
     }
 }

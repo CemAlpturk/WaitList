@@ -16,9 +16,10 @@ final class SampleDataTests: XCTestCase {
 
     func testFullStoreHasDueWaitingAndHistoryItems() throws {
         let store = try makeStore(.full)
-        XCTAssertEqual(store.items.count, 9)
+        XCTAssertEqual(store.items.count, 10)
         XCTAssertEqual(store.due.count, 2)
         XCTAssertEqual(store.waiting.count, 3)
+        XCTAssertEqual(store.approved.count, 1)
         XCTAssertEqual(store.history.count, 4)
         XCTAssertEqual(store.skippedCount, 3)
         XCTAssertEqual(store.boughtCount, 1)
@@ -64,6 +65,7 @@ final class SampleDataTests: XCTestCase {
         let phases = SampleData.items(.full, now: now, calendar: calendar).map { $0.phase(at: now) }
         XCTAssertEqual(phases.filter { $0 == .due }.count, 2)
         XCTAssertEqual(phases.filter { $0 == .waiting }.count, 3)
+        XCTAssertEqual(phases.filter { $0 == .approved }.count, 1)
         XCTAssertEqual(phases.filter { $0 == .decided(.skipped) }.count, 3)
         XCTAssertEqual(phases.filter { $0 == .decided(.bought) }.count, 1)
     }

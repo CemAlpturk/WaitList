@@ -3,7 +3,7 @@ import Foundation
 /// Identifiers and text for the "still want it?" notification.
 /// This file only produces strings; the app turns them into real notifications.
 public enum NotificationPlan {
-    /// Category for decision notifications (the one with Bought / Skip / Wait buttons).
+    /// Category for decision notifications (the one with Skip / Want / Bought / Wait buttons).
     public static let categoryIdentifier = "WAITLIST_DECISION"
 
     /// The buttons on a decision notification. The raw value is the action identifier.
@@ -11,6 +11,7 @@ public enum NotificationPlan {
         case bought = "WAITLIST_BOUGHT"
         case skipped = "WAITLIST_SKIPPED"
         case extend = "WAITLIST_EXTEND"
+        case approve = "WAITLIST_APPROVE"
     }
 
     /// How many days the "wait longer" button adds.

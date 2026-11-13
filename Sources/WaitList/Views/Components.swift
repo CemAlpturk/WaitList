@@ -15,6 +15,11 @@ extension Color {
         appearance.isDark ? .systemBlue : NSColor(srgbRed: 0.05, green: 0.40, blue: 0.85, alpha: 1)
     })
 
+    /// Purple for "approved" and money planned.
+    static let planned = Color(nsColor: NSColor(name: "WaitList.planned") { appearance in
+        appearance.isDark ? .systemPurple : NSColor(srgbRed: 0.50, green: 0.25, blue: 0.75, alpha: 1)
+    })
+
     /// Background of grouped cards: a faint system fill that stays visible in both appearances.
     static let card = Color(nsColor: .quaternarySystemFill)
     /// Hairline around cards.

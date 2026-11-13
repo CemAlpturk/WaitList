@@ -649,4 +649,170 @@ final class ItemStoreTests: XCTestCase {
         f.store.clearError()
         XCTAssertEqual(f.changes.count, 9)
     }
+
+    // MARK: Approved
+
+    func testApproveMovesADueItemToApproved() throws {
+        let f = try makeFixture()
+        let item = f.store.add(name: "Rain boots", price: dec("890"), note: nil, waitDays: 1)
+        let approvedAt = TestDates.date(2026, 10, 5, 9, 30)
+        f.store.refresh(now: approvedAt)
+        XCTAssertEqual(f.store.due.map(\.id), [item.id])
+        let changes = f.changes.count
+
+        f.store.approve(item.id)
+
+        let approved = try XCTUnwrap(f.store.item(item.id))
+        XCTAssertEqual(approved.approvedAt, approvedAt)
+        XCTAssertNil(approved.outcome)
+        XCTAssertEqual(f.store.approved.map(\.id), [item.id])
+        XCTAssertEqual(f.store.due, [])
+        XCTAssertEqual(f.store.waiting, [])
+        XCTAssertEqual(f.store.history, [])
+        XCTAssertEqual(f.store.totalPlanned, dec("890"))
+        XCTAssertEqual(f.store.totalSpent, 0)
+        XCTAssertEqual(f.store.totalSaved, 0)
+        XCTAssertEqual(f.persistence.items, f.store.items)
+        XCTAssertEqual(f.changes.count, changes + 1)
+    }
+
+    func testApproveWorksEarlyAndOnlyOnce() throws {
+        let f = try makeFixture()
+        let item = f.store.add(name: "Rain boots", price: nil, note: nil, waitDays: 14)
+
+        f.store.approve(item.id)
+        XCTAssertEqual(f.store.item(item.id)?.approvedAt, start)
+        let changes = f.changes.count
+
+        f.store.refresh(now: TestDates.date(2026, 10, 6))
+        f.store.approve(item.id)
+        XCTAssertEqual(f.store.item(item.id)?.approvedAt, start, "approving again keeps the first date")
+        XCTAssertEqual(f.changes.count, changes + 1, "only the refresh notifies")
+        f.store.approve(UUID())
+        XCTAssertEqual(f.changes.count, changes + 1)
+    }
+
+    func testApproveIgnoresDecidedItems() throws {
+        let f = try makeFixture()
+        let item = f.store.add(name: "Sofa", price: nil, note: nil, waitDays: 1)
+        f.store.decide(item.id, .skipped)
+        let before = try XCTUnwrap(f.store.item(item.id))
+
+        f.store.approve(item.id)
+
+        XCTAssertEqual(f.store.item(item.id), before)
+    }
+
+    func testBuyingAnApprovedItemKeepsTheApprovalAndUndoReturnsItToApproved() throws {
+        let f = try makeFixture()
+        let item = f.store.add(name: "Rain boots", price: dec("890"), note: nil, waitDays: 1)
+        f.store.refresh(now: TestDates.date(2026, 10, 5, 9, 30))
+        f.store.approve(item.id)
+        f.store.refresh(now: TestDates.date(2026, 10, 20, 18, 0))
+
+        f.store.decide(item.id, .bought)
+
+        let bought = try XCTUnwrap(f.store.item(item.id))
+        XCTAssertEqual(bought.outcome, .bought)
+        XCTAssertEqual(bought.approvedAt, TestDates.date(2026, 10, 5, 9, 30))
+        XCTAssertEqual(bought.decidedAt, TestDates.date(2026, 10, 20, 18, 0))
+        XCTAssertEqual(f.store.approved, [])
+        XCTAssertEqual(f.store.history.map(\.id), [item.id])
+        XCTAssertEqual(f.store.totalSpent, dec("890"))
+        XCTAssertEqual(f.store.totalPlanned, 0)
+
+        f.store.undoDecision(item.id)
+
+        XCTAssertEqual(f.store.approved.map(\.id), [item.id])
+        XCTAssertEqual(f.store.totalPlanned, dec("890"))
+    }
+
+    func testChangingYourMindOnAnApprovedItemCountsAsSaved() throws {
+        let f = try makeFixture()
+        let item = f.store.add(name: "Rain boots", price: dec("890"), note: nil, waitDays: 1)
+        f.store.refresh(now: TestDates.date(2026, 10, 5))
+        f.store.approve(item.id)
+
+        f.store.decide(item.id, .skipped)
+
+        XCTAssertEqual(f.store.totalSaved, dec("890"))
+        XCTAssertEqual(f.store.totalPlanned, 0)
+        XCTAssertEqual(f.store.skippedCount, 1)
+    }
+
+    func testUnapproveReturnsTheItemToDueOrWaiting() throws {
+        let f = try makeFixture()
+        let due = f.store.add(name: "Due", price: nil, note: nil, waitDays: 1)
+        let waiting = f.store.add(name: "Waiting", price: nil, note: nil, waitDays: 14)
+        f.store.refresh(now: TestDates.date(2026, 10, 5))
+        f.store.approve(due.id)
+        f.store.approve(waiting.id)
+        XCTAssertEqual(f.store.approved.count, 2)
+
+        f.store.unapprove(due.id)
+        f.store.unapprove(waiting.id)
+
+        XCTAssertEqual(f.store.due.map(\.id), [due.id])
+        XCTAssertEqual(f.store.waiting.map(\.id), [waiting.id])
+        XCTAssertNil(f.store.item(due.id)?.approvedAt)
+        XCTAssertEqual(f.store.approved, [])
+    }
+
+    func testUnapproveIgnoresDecidedAndUnapprovedItems() throws {
+        let f = try makeFixture()
+        let item = f.store.add(name: "Rain boots", price: nil, note: nil, waitDays: 1)
+        f.store.refresh(now: TestDates.date(2026, 10, 5))
+        let changes = f.changes.count
+        f.store.unapprove(item.id)
+        XCTAssertEqual(f.changes.count, changes, "nothing to take back")
+
+        f.store.approve(item.id)
+        f.store.decide(item.id, .bought)
+        let bought = try XCTUnwrap(f.store.item(item.id))
+        f.store.unapprove(item.id)
+        XCTAssertEqual(f.store.item(item.id), bought, "a bought item keeps its approval")
+    }
+
+    func testExtendIgnoresApprovedItems() throws {
+        let f = try makeFixture()
+        let item = f.store.add(name: "Rain boots", price: nil, note: nil, waitDays: 1)
+        f.store.refresh(now: TestDates.date(2026, 10, 5))
+        f.store.approve(item.id)
+        let before = try XCTUnwrap(f.store.item(item.id))
+
+        f.store.extend(item.id, byDays: 7)
+
+        XCTAssertEqual(f.store.item(item.id), before)
+    }
+
+    func testApprovedListIsLongestApprovedFirstAndSurvivesClearHistory() throws {
+        let f = try makeFixture()
+        let first = f.store.add(name: "First", price: dec("100"), note: nil, waitDays: 1)
+        let second = f.store.add(name: "Second", price: dec("50"), note: nil, waitDays: 1)
+        let decided = f.store.add(name: "Decided", price: nil, note: nil, waitDays: 1)
+        f.store.refresh(now: TestDates.date(2026, 10, 5))
+        f.store.approve(first.id)
+        f.store.refresh(now: TestDates.date(2026, 10, 6))
+        f.store.approve(second.id)
+        f.store.decide(decided.id, .skipped)
+
+        XCTAssertEqual(f.store.approved.map(\.id), [first.id, second.id])
+        XCTAssertEqual(f.store.totalPlanned, dec("150"))
+
+        f.store.clearHistory()
+
+        XCTAssertEqual(f.store.approved.map(\.id), [first.id, second.id])
+        XCTAssertNil(f.store.item(decided.id))
+    }
+
+    func testRetimeLeavesApprovedItemsAlone() throws {
+        let f = try makeFixture()
+        let item = f.store.add(name: "Rain boots", price: nil, note: nil, waitDays: 14)
+        f.store.approve(item.id)
+        let before = try XCTUnwrap(f.store.item(item.id))
+
+        f.store.retimeUndecided(to: DateComponents(hour: 18, minute: 0))
+
+        XCTAssertEqual(f.store.item(item.id), before)
+    }
 }

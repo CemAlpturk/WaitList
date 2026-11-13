@@ -26,6 +26,32 @@ final class ItemTests: XCTestCase {
         XCTAssertFalse(item.isWaiting(at: decideAt))
     }
 
+    func testApprovedItemIsApprovedWhateverTheTime() {
+        var item = makeItem()
+        item.approvedAt = TestDates.date(2026, 10, 17, 9, 5)
+
+        XCTAssertTrue(item.isApproved)
+        XCTAssertTrue(item.wasApproved)
+        XCTAssertFalse(item.isPendingVerdict)
+        XCTAssertFalse(item.isDecided)
+        XCTAssertEqual(item.phase(at: TestDates.date(2026, 10, 4)), .approved, "approved early, while waiting")
+        XCTAssertEqual(item.phase(at: TestDates.date(2026, 12, 1)), .approved)
+        XCTAssertFalse(item.isDue(at: TestDates.date(2026, 12, 1)))
+        XCTAssertFalse(item.isWaiting(at: TestDates.date(2026, 10, 4)))
+    }
+
+    func testApprovedThenBoughtIsDecidedButRemembersTheApproval() {
+        var item = makeItem()
+        item.approvedAt = TestDates.date(2026, 10, 17, 9, 5)
+        item.outcome = .bought
+        item.decidedAt = TestDates.date(2026, 11, 1)
+
+        XCTAssertEqual(item.phase(at: TestDates.date(2026, 11, 2)), .decided(.bought))
+        XCTAssertFalse(item.isApproved)
+        XCTAssertTrue(item.wasApproved)
+        XCTAssertFalse(item.isPendingVerdict)
+    }
+
     func testDecidedItemIsNeitherDueNorWaiting() {
         var item = makeItem()
         item.outcome = .skipped
@@ -143,7 +169,7 @@ final class ItemTests: XCTestCase {
                         createdAt: TestDates.date(2026, 10, 3, 10, 15, 30),
                         decideAt: TestDates.date(2026, 10, 17, 9, 0),
                         outcome: .skipped, decidedAt: TestDates.date(2026, 10, 18, 12, 0),
-                        extensionCount: 2)
+                        extensionCount: 2, approvedAt: TestDates.date(2026, 10, 17, 9, 5))
 
         let data = try encoder().encode(item)
         let decoded = try decoder().decode(Item.self, from: data)
@@ -176,6 +202,7 @@ final class ItemTests: XCTestCase {
         XCTAssertNil(item.outcome)
         XCTAssertNil(item.decidedAt)
         XCTAssertEqual(item.extensionCount, 0)
+        XCTAssertNil(item.approvedAt)
         XCTAssertEqual(TestDates.parts(item.decideAt), [2026, 10, 17, 9, 0])
     }
 

@@ -114,6 +114,23 @@ final class NotificationPlannerTests: XCTestCase {
                        .decide(due.id, .skipped))
         XCTAssertEqual(NotificationPlanner.response(to: "WAITLIST_EXTEND", item: due, now: now),
                        .extend(due.id, days: NotificationPlan.extendDays))
+        XCTAssertEqual(NotificationPlanner.response(to: "WAITLIST_APPROVE", item: due, now: now),
+                       .approve(due.id))
+    }
+
+    func testApprovedItemsGetNoRemindersAndTheirNotificationsGo() {
+        var approvedEarly = item("Approved early", decideAt: TestDates.date(2026, 10, 20, 9, 0))
+        approvedEarly.approvedAt = TestDates.date(2026, 10, 10, 12, 0)
+        var approvedDue = item("Approved due", decideAt: TestDates.date(2026, 10, 17, 9, 0))
+        approvedDue.approvedAt = TestDates.date(2026, 10, 17, 9, 10)
+
+        let plan = NotificationPlanner.plan(items: [approvedEarly, approvedDue], now: now,
+                                            pendingIdentifiers: [id(approvedEarly)],
+                                            deliveredIdentifiers: [id(approvedDue)])
+
+        XCTAssertEqual(plan.schedule, [])
+        XCTAssertEqual(plan.removePending, [id(approvedEarly)])
+        XCTAssertEqual(plan.removeDelivered, [id(approvedDue)])
     }
 
     func testClickingTheNotificationOpensThePopoverWhateverTheItem() {
@@ -140,9 +157,12 @@ final class NotificationPlannerTests: XCTestCase {
         decided.decidedAt = now
         var extended = due
         extended.decideAt = TestDates.date(2026, 10, 24, 9, 0)
+        var approved = due
+        approved.approvedAt = now
         for action in NotificationPlan.Action.allCases {
             XCTAssertNil(NotificationPlanner.response(to: action.rawValue, item: decided, now: now), action.rawValue)
             XCTAssertNil(NotificationPlanner.response(to: action.rawValue, item: extended, now: now), action.rawValue)
+            XCTAssertNil(NotificationPlanner.response(to: action.rawValue, item: approved, now: now), action.rawValue)
         }
     }
 }

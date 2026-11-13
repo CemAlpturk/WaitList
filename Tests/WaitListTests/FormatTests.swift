@@ -217,6 +217,20 @@ final class FormatTests: XCTestCase {
                        "Waited 14 days")
     }
 
+    func testApprovedCountsCalendarDaysSinceApproval() {
+        var thing = item(created: date(2025, 10, 3, 8, 0, in: stockholm),
+                         decideAt: date(2025, 10, 17, 9, in: stockholm))
+        XCTAssertEqual(Format.approved(thing, now: date(2025, 10, 18, 9, in: stockholm), calendar: stockholm),
+                       "Approved")
+        thing.approvedAt = date(2025, 10, 17, 23, 59, in: stockholm)
+        XCTAssertEqual(Format.approved(thing, now: date(2025, 10, 17, 23, 59, in: stockholm), calendar: stockholm),
+                       "Approved today")
+        XCTAssertEqual(Format.approved(thing, now: date(2025, 10, 18, 0, 1, in: stockholm), calendar: stockholm),
+                       "Approved yesterday")
+        XCTAssertEqual(Format.approved(thing, now: date(2025, 10, 29, 12, in: stockholm), calendar: stockholm),
+                       "Approved 12 days ago")
+    }
+
     func testWaitedStopsCountingOnceDecided() {
         let thing = item(created: date(2025, 10, 1, 12, in: stockholm),
                          decideAt: date(2025, 10, 15, 9, in: stockholm),

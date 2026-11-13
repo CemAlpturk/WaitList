@@ -5,10 +5,10 @@ import Foundation
 public enum NotificationPlanner {
     /// What to change in the notification center.
     public struct Plan: Equatable, Sendable {
-        /// Undecided items whose decision time is still ahead: each needs a pending request.
+        /// Items with no verdict whose decision time is still ahead: each needs a pending request.
         /// (The app skips items whose request is already pending with the same content.)
         public var schedule: [Item]
-        /// Pending requests to cancel: ones for items that were decided or deleted, or unknown identifiers.
+        /// Pending requests to cancel: ones for items that were decided, approved or deleted, or unknown identifiers.
         public var removePending: [String]
         /// Delivered notifications to take out of Notification Center.
         public var removeDelivered: [String]
@@ -23,13 +23,14 @@ public enum NotificationPlanner {
     /// The plan for `items` at `now`. Pass the real clock (`Date()`), not a cached time, so a notification that
     /// is about to be delivered is never treated as stale.
     ///
-    /// - A pending request is kept for every undecided item, even one whose time has passed: the system may
+    /// - A pending request is kept for every item with no verdict, even one whose time has passed: the system may
     ///   not have delivered it yet (for example the Mac was asleep), and removing it would lose the reminder.
-    /// - A delivered notification is kept only while its item is undecided and due. Once the item is decided,
-    ///   deleted, or waiting again ("wait longer"), the notification goes, so its buttons cannot act on it twice.
+    /// - A delivered notification is kept only while its item is due with no verdict. Once the item is decided,
+    ///   approved, deleted, or waiting again ("wait longer"), the notification goes, so its buttons cannot act on
+    ///   it twice. Approved items get no reminders.
     public static func plan(items: [Item], now: Date, pendingIdentifiers: [String],
                             deliveredIdentifiers: [String]) -> Plan {
-        let undecided = items.filter { !$0.isDecided }
+        let undecided = items.filter(\.isPendingVerdict)
         let undecidedIDs = Set(undecided.map(NotificationPlan.requestIdentifier(for:)))
         let dueIDs = Set(undecided.filter { $0.decideAt <= now }.map(NotificationPlan.requestIdentifier(for:)))
         return Plan(schedule: undecided.filter { $0.decideAt > now },
@@ -49,11 +50,13 @@ public enum NotificationPlanner {
         case decide(UUID, Outcome)
         /// "Wait N more days" on an item that is due.
         case extend(UUID, days: Int)
+        /// "Want it" on an item that is due.
+        case approve(UUID)
     }
 
     /// The response to `actionIdentifier` on the notification for `item` (nil if the item no longer exists).
-    /// Buttons only act on an undecided item that is due at `now`: a button on an old notification for an item
-    /// that was decided or given more time since does nothing. Returns nil for "nothing to do" (dismissal,
+    /// Buttons only act on an item that is due at `now`: a button on an old notification for an item
+    /// that was decided, approved or given more time since does nothing. Returns nil for "nothing to do" (dismissal,
     /// unknown actions, stale buttons).
     public static func response(to actionIdentifier: String, item: Item?, now: Date) -> Response? {
         if actionIdentifier == defaultActionIdentifier {
@@ -65,6 +68,7 @@ public enum NotificationPlanner {
         case .bought: return .decide(item.id, .bought)
         case .skipped: return .decide(item.id, .skipped)
         case .extend: return .extend(item.id, days: NotificationPlan.extendDays)
+        case .approve: return .approve(item.id)
         }
     }
 

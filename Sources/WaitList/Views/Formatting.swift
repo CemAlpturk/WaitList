@@ -40,6 +40,19 @@ enum Format {
         }
     }
 
+    /// For an approved item: "Approved today", "Approved yesterday", "Approved 12 days ago".
+    static func approved(_ item: Item, now: Date, calendar: Calendar) -> String {
+        guard let approvedAt = item.approvedAt else { return "Approved" }
+        let start = calendar.startOfDay(for: approvedAt)
+        let end = calendar.startOfDay(for: now)
+        let ago = max(0, calendar.dateComponents([.day], from: start, to: end).day ?? 0)
+        switch ago {
+        case 0: return "Approved today"
+        case 1: return "Approved yesterday"
+        default: return "Approved \(days(ago)) ago"
+        }
+    }
+
     /// "Today", "Yesterday", "Fri 17 Oct", or "17 Oct 2025" for another year.
     static func day(_ date: Date, now: Date, calendar: Calendar) -> String {
         if calendar.isDate(date, inSameDayAs: now) { return "Today" }

@@ -77,6 +77,10 @@ enum SampleData {
                  note: "https://www.example.com/audio/headphones-x2",
                  createdAt: day(-2, 22, 15), decideAt: day(12)),
         ]
+        let approved = [
+            Item(name: "Rain boots", price: price("890"), note: "Waiting for the autumn sale.",
+                 createdAt: day(-24, 20, 10), decideAt: day(-10), approvedAt: day(-10, 9, 12)),
+        ]
         let history = [
             Item(name: "Smart watch", price: price("2490"), note: "https://www.example.com/watch",
                  createdAt: day(-20), decideAt: day(-6), outcome: .skipped, decidedAt: day(-3, 9, 4)),
@@ -89,7 +93,7 @@ enum SampleData {
         ]
 
         switch contents {
-        case .full: return due + waiting + history
+        case .full: return due + approved + waiting + history
         case .waitingOnly: return waiting
         case .historyOnly: return history
         case .empty: return []

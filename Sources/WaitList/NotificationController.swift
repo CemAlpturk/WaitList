@@ -53,10 +53,11 @@ final class NotificationController: NSObject, UNUserNotificationCenterDelegate {
         queued.forEach(handle)
     }
 
-    /// Registers the Skip / Bought / Wait buttons.
+    /// Registers the Skip / Want / Bought / Wait buttons.
     func registerCategory() {
         let actions = [
             UNNotificationAction(identifier: NotificationPlan.Action.skipped.rawValue, title: "Skip it", options: []),
+            UNNotificationAction(identifier: NotificationPlan.Action.approve.rawValue, title: "Want it", options: []),
             UNNotificationAction(identifier: NotificationPlan.Action.bought.rawValue, title: "Bought it", options: []),
             UNNotificationAction(identifier: NotificationPlan.Action.extend.rawValue,
                                  title: "Wait \(NotificationPlan.extendDays) more days", options: []),
@@ -220,8 +221,10 @@ final class NotificationController: NSObject, UNUserNotificationCenterDelegate {
             store.decide(id, outcome)
         case .extend(let id, let days)?:
             store.extend(id, byDays: days)
+        case .approve(let id)?:
+            store.approve(id)
         case nil:
-            break  // dismissed, or a stale button for an item decided or given more time since
+            break  // dismissed, or a stale button for an item decided, approved or given more time since
         }
     }
 }

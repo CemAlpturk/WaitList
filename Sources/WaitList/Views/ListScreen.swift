@@ -1,7 +1,7 @@
 import SwiftUI
 import WaitListCore
 
-/// The main screen: items ready to decide, items waiting, and the history.
+/// The main screen: items ready to decide, approved items, items waiting, and the history.
 struct ListScreen: View {
     @Environment(ItemStore.self) private var store
     @Environment(AppSettings.self) private var settings
@@ -41,6 +41,8 @@ struct ListScreen: View {
         } message: { item in
             if item.isDecided {
                 Text("It's removed from your history and your saved and spent totals. This can't be undone.")
+            } else if item.isApproved {
+                Text("You approved it but haven't bought it yet. This can't be undone.")
             } else {
                 Text("You haven't decided on it yet. This can't be undone.")
             }
@@ -103,6 +105,7 @@ struct ListScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 let due = store.due
+                let approved = store.approved
                 let waiting = store.waiting
                 if !due.isEmpty {
                     section("Ready to decide", count: due.count) {
@@ -111,6 +114,31 @@ struct ListScreen: View {
                                 DueRow(item: item, actions: actions)
                             }
                         }
+                    }
+                }
+                if !approved.isEmpty {
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(spacing: 6) {
+                            SectionHeader(title: "Approved", count: approved.count)
+                            Spacer(minLength: 8)
+                            let planned = store.totalPlanned
+                            if planned > 0 {
+                                Text("Planned \(Format.price(planned, currencyCode: settings.currencyCode))")
+                                    .font(.caption.weight(.semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.planned)
+                                    .lineLimit(1)
+                                    .help("What you plan to spend on approved items")
+                            }
+                        }
+                        .padding(.horizontal, 4)
+                        VStack(spacing: 0) {
+                            ForEach(Array(approved.enumerated()), id: \.element.id) { index, item in
+                                if index > 0 { Divider().padding(.horizontal, 10) }
+                                ApprovedRow(item: item, actions: actions)
+                            }
+                        }
+                        .card()
                     }
                 }
                 if !waiting.isEmpty {
@@ -261,6 +289,13 @@ struct ListScreen: View {
             extend: { item in
                 withAnimation(.snappy) { store.extend(item.id, byDays: NotificationPlan.extendDays) }
             },
+            approve: approve,
+            unapprove: { item in
+                withAnimation(.snappy) {
+                    store.unapprove(item.id)
+                    if recentDecision?.itemID == item.id { recentDecision = nil }
+                }
+            },
             edit: { item in router.show(.add(editing: item)) },
             delete: { item in pendingDelete = item },
             undo: { item in
@@ -278,13 +313,25 @@ struct ListScreen: View {
     private func decide(_ item: Item, _ outcome: Outcome) {
         withAnimation(.snappy) {
             store.decide(item.id, outcome)
-            recentDecision = RecentDecision(itemID: item.id, name: item.name, price: item.price, outcome: outcome)
+            recentDecision = RecentDecision(itemID: item.id, name: item.name, price: item.price,
+                                            kind: RecentDecision.Kind(outcome))
+        }
+    }
+
+    private func approve(_ item: Item) {
+        withAnimation(.snappy) {
+            store.approve(item.id)
+            recentDecision = RecentDecision(itemID: item.id, name: item.name, price: item.price, kind: .approved)
         }
     }
 
     private func undo(_ decision: RecentDecision) {
         withAnimation(.snappy) {
-            store.undoDecision(decision.itemID)
+            if decision.kind == .approved {
+                store.unapprove(decision.itemID)
+            } else {
+                store.undoDecision(decision.itemID)
+            }
             recentDecision = nil
         }
     }
@@ -369,23 +416,53 @@ private struct SectionDisclosureStyle: DisclosureGroupStyle {
 
 /// The last decision made in the list, offered for undo for a few seconds.
 struct RecentDecision: Equatable {
+    /// What was decided: skipped, bought, or approved ("Want it").
+    enum Kind: Equatable {
+        case skipped
+        case bought
+        case approved
+
+        init(_ outcome: Outcome) {
+            self = outcome == .skipped ? .skipped : .bought
+        }
+
+        /// "Skipped", "Bought", "Approved".
+        var verb: String {
+            switch self {
+            case .skipped: return "Skipped"
+            case .bought: return "Bought"
+            case .approved: return "Approved"
+            }
+        }
+    }
+
     let id = UUID()
     let itemID: UUID
     let name: String
     let price: Decimal?
-    let outcome: Outcome
+    let kind: Kind
+
+    init(itemID: UUID, name: String, price: Decimal?, kind: Kind) {
+        self.itemID = itemID
+        self.name = name
+        self.price = price
+        self.kind = kind
+    }
+
+    init(itemID: UUID, name: String, price: Decimal?, outcome: Outcome) {
+        self.init(itemID: itemID, name: name, price: price, kind: Kind(outcome))
+    }
 
     /// "1 899 kr saved" for a skipped item with a price, otherwise nil.
     func savedText(currencyCode: String) -> String? {
-        guard outcome == .skipped, let price, price > 0 else { return nil }
+        guard kind == .skipped, let price, price > 0 else { return nil }
         return "\(Format.price(price, currencyCode: currencyCode)) saved"
     }
 
     /// What VoiceOver says when the toast appears.
     func announcement(currencyCode: String) -> String {
-        let verb = outcome == .skipped ? "Skipped" : "Bought"
         let saved = savedText(currencyCode: currencyCode).map { ", \($0)" } ?? ""
-        return "\(verb) \(name)\(saved). Undo with Command-Z."
+        return "\(kind.verb) \(name)\(saved). Undo with Command-Z."
     }
 }
 
@@ -395,15 +472,31 @@ private struct DecisionToast: View {
     let onUndo: () -> Void
     @Environment(AppSettings.self) private var settings
 
+    private var icon: String {
+        switch decision.kind {
+        case .skipped: return "checkmark.circle.fill"
+        case .bought: return "bag.fill"
+        case .approved: return "hand.thumbsup.fill"
+        }
+    }
+
+    private var color: Color {
+        switch decision.kind {
+        case .skipped: return .saved
+        case .bought: return .spent
+        case .approved: return .planned
+        }
+    }
+
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: decision.outcome == .skipped ? "checkmark.circle.fill" : "bag.fill")
-                .foregroundStyle(decision.outcome == .skipped ? Color.saved : Color.spent)
+            Image(systemName: icon)
+                .foregroundStyle(color)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 // The quotes stay visible when a long name truncates.
                 HStack(spacing: 0) {
-                    Text(decision.outcome == .skipped ? "Skipped “" : "Bought “")
+                    Text("\(decision.kind.verb) “")
                         .fixedSize()
                     Text(decision.name)
                         .lineLimit(1)

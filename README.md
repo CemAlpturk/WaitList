@@ -30,7 +30,8 @@ Version 2.0 is a rewrite from scratch. Items saved by WaitList 1.x are imported 
 - **Flexible waiting periods**: Pick 7, 14, 30 or 90 days, or enter any number from 1 to 365. You choose the default from the four presets.
 - **Progress at a glance**: Every waiting item shows a thin progress bar and how many days are left.
 - **A reminder at the right time**: When the period ends, the item moves to a "Ready to decide" section and a macOS notification appears. The default time is 09:00, and you can change it.
-- **Decide your way**: **Skip it**, **Bought it** or **Wait 7 more days**, from the notification or from the popover. You can also decide early, edit an item, or delete it.
+- **Decide your way**: **Skip it**, **Want it**, **Bought it** or **Wait 7 more days**, from the notification or from the popover. You can also decide early, edit an item, or delete it.
+- **Approved, not bought yet**: **Want it** moves an item that survived the wait to an **Approved** list, for things you will buy but not today (waiting for a sale or payday). The list shows how long ago you approved each item and a "Planned" total.
 - **History with totals**: Every decision is kept. The history shows "Saved X · Spent Y", so you can see how much impulse money you did not spend.
 - **Nothing is deleted for you**: Items only leave the list when you delete them or clear the history. After deciding, you can undo for a few seconds.
 - **A badge on the icon**: A number next to the menubar icon shows how many items are ready to decide.
@@ -77,26 +78,32 @@ WaitList needs **macOS 14 Sonoma or later**.
 
 4. **Decide**: When the period ends, at your reminder time, the item moves to **Ready to decide** and a notification appears with three actions:
    - **Skip it**: You do not need it. It goes to your history as money not spent.
+   - **Want it**: You still want it, but have not bought it yet. It moves to **Approved** (see below).
    - **Bought it**: You still wanted it and bought it.
    - **Wait 7 more days**: Not sure yet. The decision moves back by 7 days (counted from today if the item is already due).
 
-   Clicking the notification itself opens the popover. The same actions are on each item in **Ready to decide**: **Skip it** and **Bought it** are buttons, and a small **Not sure? Wait 7 more days** button sits right below them.
+   Clicking the notification itself opens the popover. The same actions are on each item in **Ready to decide**: **Skip it**, **Want it** and **Bought it** are buttons, and a small **Not sure? Wait 7 more days** button sits right below them.
 
-5. **Change Your Mind Early**: Use the **⋯** button on an item, or right-click it.
-   - **Decide Now** to skip or buy before the period ends.
+5. **Buy What You Approved**: Approved items wait in the **Approved** section, below **Ready to decide**, with the one you approved longest ago first.
+   - Each row says how long ago you approved it, and the section header shows the **Planned** total of their prices.
+   - **Bought it** on the row moves it to your history as spent. The **⋯** menu also has **Changed my mind**, which counts it as saved, and **Undo Approval**, which puts it back in **Ready to decide** (or **Waiting**, if you approved it early).
+   - Approved items get no more reminders and do not count toward the badge.
+
+6. **Change Your Mind Early**: Use the **⋯** button on an item, or right-click it.
+   - **Decide Now** to skip, approve or buy before the period ends.
    - **Wait 7 more days** to extend it.
    - **Edit…** to change the name, price or note.
    - **Delete…** to remove it. WaitList asks you to confirm first.
 
-6. **Review Your History**:
+7. **Review Your History**:
    - Decided items go to the **History** section, which you can expand and collapse.
    - Its header shows "Saved X · Spent Y". Saved is the total price of skipped items. Spent is the total price of items you bought. Items without a price count as zero. If no item has a price, you see counts instead.
    - The footer of the list also shows the saved total, once you have skipped an item with a price.
    - After you decide in the popover, an undo toast appears at the bottom for a few seconds. Click **Undo** or press ⌘Z.
-   - Each History row has a **⋯** menu (or right-click it) with **Undo Decision** and **Delete…**. Deleting asks you to confirm, and it also removes the item from your totals.
+   - Each History row has a **⋯** menu (or right-click it) with **Undo Decision** and **Delete…**. Undoing a purchase of an approved item puts it back in **Approved**. Deleting asks you to confirm, and it also removes the item from your totals.
    - **Clear History…** removes all decided items and starts the totals over. WaitList asks you to confirm.
 
-7. **Adjust Settings**: Click the gear icon in the popover (or press ⌘,), or choose **Settings…** from the right-click menu. The screen has three groups.
+8. **Adjust Settings**: Click the gear icon in the popover (or press ⌘,), or choose **Settings…** from the right-click menu. The screen has three groups.
    - **General**:
      - **Default wait**: The waiting period suggested for new items. Pick 7, 14, 30 or 90 days. The default is 14 days.
      - **Currency**: The currency for prices. It starts as your region's currency (or USD if your region has none). Prices are shown in it, with no conversion.

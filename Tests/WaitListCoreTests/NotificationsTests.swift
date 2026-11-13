@@ -15,7 +15,7 @@ final class NotificationsTests: XCTestCase {
         XCTAssertEqual(NotificationPlan.requestIdentifier(for: item), item.id.uuidString)
         XCTAssertEqual(NotificationPlan.categoryIdentifier, "WAITLIST_DECISION")
         XCTAssertEqual(NotificationPlan.Action.allCases.map(\.rawValue),
-                       ["WAITLIST_BOUGHT", "WAITLIST_SKIPPED", "WAITLIST_EXTEND"])
+                       ["WAITLIST_BOUGHT", "WAITLIST_SKIPPED", "WAITLIST_EXTEND", "WAITLIST_APPROVE"])
         XCTAssertEqual(NotificationPlan.extendDays, 7)
     }
 

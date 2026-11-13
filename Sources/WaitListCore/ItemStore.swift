@@ -103,6 +103,11 @@ public final class ItemStore {
         items.filter { $0.isWaiting(at: now) }.sorted(by: Self.earlierDecideAt)
     }
 
+    /// Approved items not yet bought or skipped, longest approved first.
+    public var approved: [Item] {
+        items.filter(\.isApproved).sorted(by: Self.earlierApprovedAt)
+    }
+
     /// Decided items, most recently decided first.
     public var history: [Item] {
         items.filter(\.isDecided).sorted(by: Self.laterDecidedAt)
@@ -116,6 +121,11 @@ public final class ItemStore {
     /// Money spent: the sum of the prices of bought items (unknown prices count as 0).
     public var totalSpent: Decimal {
         total(of: .bought)
+    }
+
+    /// Money planned: the sum of the prices of approved items not bought yet (unknown prices count as 0).
+    public var totalPlanned: Decimal {
+        approved.reduce(Decimal(0)) { $0 + ($1.price ?? 0) }
     }
 
     /// How many items were skipped.
@@ -159,7 +169,25 @@ public final class ItemStore {
         }
     }
 
-    /// Clears the decision, so the item is due or waiting again.
+    /// "Want it": marks an item that has no verdict yet as approved, with `approvedAt = now`. Works for due and
+    /// still-waiting items. Does nothing for an item that is already approved or decided, or an unknown id.
+    public func approve(_ id: UUID) {
+        let approvedAt = now
+        updateItem(id) { item in
+            guard item.isPendingVerdict else { return }
+            item.approvedAt = approvedAt
+        }
+    }
+
+    /// Takes back an approval, so the item is due or waiting again. Only for approved items that are not decided.
+    public func unapprove(_ id: UUID) {
+        updateItem(id) { item in
+            guard item.isApproved else { return }
+            item.approvedAt = nil
+        }
+    }
+
+    /// Clears the decision, so the item is due or waiting again, or approved again if it was approved first.
     public func undoDecision(_ id: UUID) {
         updateItem(id) { item in
             item.outcome = nil
@@ -168,13 +196,13 @@ public final class ItemStore {
     }
 
     /// "Wait longer": moves the decision `days` days past the later of the current decision time and now,
-    /// at the notification time, and counts the extension. Only for undecided items.
+    /// at the notification time, and counts the extension. Only for items with no verdict (not decided or approved).
     public func extend(_ id: UUID, byDays days: Int) {
         let currentNow = now
         let time = settings.notificationTime
         let calendar = calendar
         updateItem(id) { item in
-            guard !item.isDecided else { return }
+            guard item.isPendingVerdict else { return }
             let start = max(item.decideAt, currentNow)
             item.decideAt = Scheduling.decideDate(from: start, waitDays: days, time: time, calendar: calendar)
             item.extensionCount += 1
@@ -198,7 +226,7 @@ public final class ItemStore {
         commit(items.filter { $0.id != id })
     }
 
-    /// Removes all decided items. Waiting and due items are kept.
+    /// Removes all decided items. Waiting, due and approved items are kept.
     public func clearHistory() {
         commit(items.filter { !$0.isDecided })
     }
@@ -329,6 +357,13 @@ public final class ItemStore {
 
     private static func earlierDecideAt(_ a: Item, _ b: Item) -> Bool {
         if a.decideAt != b.decideAt { return a.decideAt < b.decideAt }
+        return tieBreak(a, b)
+    }
+
+    private static func earlierApprovedAt(_ a: Item, _ b: Item) -> Bool {
+        let aDate = a.approvedAt ?? .distantFuture
+        let bDate = b.approvedAt ?? .distantFuture
+        if aDate != bDate { return aDate < bDate }
         return tieBreak(a, b)
     }
 
