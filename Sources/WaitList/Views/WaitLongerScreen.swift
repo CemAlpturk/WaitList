@@ -69,9 +69,8 @@ struct WaitLongerScreen: View {
                                 Button(WaitLonger.label(days: days)) {
                                     if let date = preset(days) { day = date }
                                 }
-                                .buttonStyle(.bordered)
+                                .modifier(PresetButtonStyle(isSelected: isPreset(days)))
                                 .controlSize(.small)
-                                .tint(isPreset(days) ? .accentColor : nil)
                                 .disabled(preset(days) == nil)
                             }
                         }
@@ -113,5 +112,18 @@ struct WaitLongerScreen: View {
     private func save() {
         withAnimation(.snappy) { store.extend(item.id, until: selectedDay) }
         router.show(.list)
+    }
+}
+
+/// Fills the chosen preset with the accent color; the others stay plain bordered buttons.
+private struct PresetButtonStyle: ViewModifier {
+    let isSelected: Bool
+
+    func body(content: Content) -> some View {
+        if isSelected {
+            content.buttonStyle(.borderedProminent)
+        } else {
+            content.buttonStyle(.bordered)
+        }
     }
 }

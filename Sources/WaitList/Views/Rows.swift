@@ -177,12 +177,20 @@ struct DueRow: View {
                 Menu {
                     WaitLongerMenuItems(item: item, actions: actions)
                 } label: {
-                    Text("Not sure? Wait longer")
-                        .font(.caption)
+                    HStack(spacing: 4) {
+                        Text("Not sure? Wait longer")
+                        Image(systemName: "chevron.down")
+                            .imageScale(.small)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
                 }
+                // Borderless menus draw their label in the primary color; plain keeps the grey but
+                // has no indicator, hence the chevron above.
                 .menuStyle(.button)
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
                 .fixedSize()
                 .frame(maxWidth: .infinity)
                 .help("Decide again later: pick how long to wait, or a day.")
