@@ -4,7 +4,10 @@ import WaitListCore
 /// What a row can ask the list to do. The list owns confirmations and the undo toast.
 struct ItemActions {
     var decide: (Item, Outcome) -> Void
-    var extend: (Item) -> Void
+    /// "Wait longer" by a number of days.
+    var extend: (Item, Int) -> Void
+    /// "Wait longer" until a day the user picks: opens the date picker.
+    var pickWaitDate: (Item) -> Void
     /// "Want it": approve without buying yet.
     var approve: (Item) -> Void
     /// Takes back an approval.
@@ -19,6 +22,21 @@ extension Item {
     /// Tooltip for a row: the full name, then the note when there is one.
     var tooltip: String {
         [name, note].compactMap { $0 }.joined(separator: "\n")
+    }
+}
+
+/// The "wait longer" choices: a few presets, then "Pick a Date…". Shared by the row menus and the due row.
+struct WaitLongerMenuItems: View {
+    let item: Item
+    let actions: ItemActions
+
+    var body: some View {
+        ForEach(WaitLonger.presetDays, id: \.self) { days in
+            // Title case for menus: "1 Day", "2 Weeks".
+            Button(WaitLonger.label(days: days).capitalized) { actions.extend(item, days) }
+        }
+        Divider()
+        Button("Pick a Date…") { actions.pickWaitDate(item) }
     }
 }
 
@@ -37,7 +55,9 @@ struct UndecidedItemMenu: View {
                 Button("Bought it") { actions.decide(item, .bought) }
             }
         }
-        Button("Wait \(NotificationPlan.extendDays) more days") { actions.extend(item) }
+        Menu("Wait Longer") {
+            WaitLongerMenuItems(item: item, actions: actions)
+        }
         Divider()
         Button("Edit…") { actions.edit(item) }
         Button("Delete…", role: .destructive) { actions.delete(item) }
@@ -154,12 +174,19 @@ struct DueRow: View {
                     .help("You still wanted it and bought it.")
                     .accessibilityLabel("Bought \(item.name)")
                 }
-                Button("Not sure? Wait \(NotificationPlan.extendDays) more days") { actions.extend(item) }
-                    .buttonStyle(.borderless)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .help("Decide again in \(Format.days(NotificationPlan.extendDays)).")
+                Menu {
+                    WaitLongerMenuItems(item: item, actions: actions)
+                } label: {
+                    Text("Not sure? Wait longer")
+                        .font(.caption)
+                }
+                .menuStyle(.button)
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .fixedSize()
+                .frame(maxWidth: .infinity)
+                .help("Decide again later: pick how long to wait, or a day.")
+                .accessibilityLabel("Wait longer for \(item.name)")
             }
         }
         .padding(10)

@@ -209,6 +209,22 @@ public final class ItemStore {
         }
     }
 
+    /// "Wait until": moves the decision to `day`, at the notification time, and counts the extension.
+    /// Only for items with no verdict, and only to a day after the later of the current decision time and now
+    /// (see `WaitLonger.earliestDay`); earlier days and days more than a year ahead are ignored.
+    public func extend(_ id: UUID, until day: Date) {
+        let currentNow = now
+        let time = settings.notificationTime
+        let calendar = calendar
+        updateItem(id) { item in
+            guard item.isPendingVerdict,
+                  WaitLonger.dayRange(for: item, now: currentNow, calendar: calendar)
+                      .contains(calendar.startOfDay(for: day)) else { return }
+            item.decideAt = Scheduling.retimed(day, to: time, calendar: calendar)
+            item.extensionCount += 1
+        }
+    }
+
     /// Edits the name, price and note of any item. Text is trimmed like in `add`.
     /// A blank name is ignored (the old name is kept).
     public func update(_ id: UUID, name: String, price: Decimal?, note: String?) {

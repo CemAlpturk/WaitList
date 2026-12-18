@@ -17,6 +17,7 @@ enum Snapshotter {
         case addCustom = "add-custom"
         case edit = "edit"
         case settings = "settings"
+        case waitLonger = "wait-longer"
         // Review aids, taller than the popover so content below the fold is visible.
         case listFullTall = "list-full-tall"
         case settingsTall = "settings-tall"
@@ -86,6 +87,9 @@ enum Snapshotter {
         case .edit:
             store = SampleData.store(.full, settings: settings, now: now, calendar: calendar)
             screen = .add(editing: store.waiting.last)
+        case .waitLonger:
+            store = SampleData.store(.full, settings: settings, now: now, calendar: calendar)
+            if let item = store.due.first { screen = .waitLonger(item) }
         case .settings, .settingsTall:
             store = SampleData.store(.full, settings: settings, now: now, calendar: calendar)
             screen = .settings

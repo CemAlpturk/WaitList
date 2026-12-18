@@ -12,6 +12,7 @@ final class AppDelegateTests: XCTestCase {
         XCTAssertNil(AppDelegate.screenToShowOnOpen(from: .add(editing: item)))
         XCTAssertEqual(AppDelegate.screenToShowOnOpen(from: .list), .list)
         XCTAssertEqual(AppDelegate.screenToShowOnOpen(from: .settings), .list)
+        XCTAssertEqual(AppDelegate.screenToShowOnOpen(from: .waitLonger(item)), .list)
     }
 
     /// Core spells this identifier out so it does not import UserNotifications; it must match the system's.

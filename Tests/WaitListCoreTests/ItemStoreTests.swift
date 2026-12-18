@@ -245,6 +245,72 @@ final class ItemStoreTests: XCTestCase {
         XCTAssertEqual(extended.extensionCount, 2)
     }
 
+    func testExtendUntilMovesDueItemToThatDayAtNotificationTime() throws {
+        let f = try makeFixture()
+        let item = f.store.add(name: "Sofa", price: nil, note: nil, waitDays: 14) // due 2026-10-17 09:00
+        f.store.refresh(now: TestDates.date(2026, 10, 19, 12, 0))
+
+        f.store.extend(item.id, until: TestDates.date(2026, 11, 2, 18, 30))
+
+        let extended = try XCTUnwrap(f.store.item(item.id))
+        XCTAssertEqual(extended.decideAt, TestDates.date(2026, 11, 2, 9, 0))
+        XCTAssertEqual(extended.extensionCount, 1)
+        XCTAssertEqual(f.store.waiting.map(\.id), [item.id])
+        XCTAssertEqual(f.persistence.items, f.store.items)
+    }
+
+    func testExtendUntilAcceptsTomorrowForDueItem() throws {
+        let f = try makeFixture()
+        let item = f.store.add(name: "Sofa", price: nil, note: nil, waitDays: 14)
+        f.store.refresh(now: TestDates.date(2026, 10, 19, 12, 0))
+
+        f.store.extend(item.id, until: TestDates.date(2026, 10, 20, 0, 0))
+
+        XCTAssertEqual(f.store.item(item.id)?.decideAt, TestDates.date(2026, 10, 20, 9, 0))
+    }
+
+    func testExtendUntilIgnoresTodayPastDaysAndDaysBeforeCurrentDecision() throws {
+        let f = try makeFixture()
+        let item = f.store.add(name: "Sofa", price: nil, note: nil, waitDays: 14) // 2026-10-17 09:00
+        let before = try XCTUnwrap(f.store.item(item.id))
+        let changes = f.changes.count
+
+        f.store.extend(item.id, until: TestDates.date(2026, 10, 3, 20, 0))  // today
+        f.store.extend(item.id, until: TestDates.date(2026, 10, 1, 9, 0))   // past
+        f.store.extend(item.id, until: TestDates.date(2026, 10, 10, 9, 0))  // earlier than the current decision
+        f.store.extend(item.id, until: TestDates.date(2026, 10, 17, 9, 0))  // the current decision day
+
+        XCTAssertEqual(f.store.item(item.id), before)
+        XCTAssertEqual(f.changes.count, changes)
+
+        f.store.extend(item.id, until: TestDates.date(2026, 10, 18, 9, 0))
+        XCTAssertEqual(f.store.item(item.id)?.decideAt, TestDates.date(2026, 10, 18, 9, 0))
+    }
+
+    func testExtendUntilIgnoresDaysMoreThanAYearAhead() throws {
+        let f = try makeFixture()
+        let item = f.store.add(name: "Sofa", price: nil, note: nil, waitDays: 14) // 2026-10-17 09:00
+        let before = try XCTUnwrap(f.store.item(item.id))
+
+        f.store.extend(item.id, until: TestDates.date(2027, 10, 19, 9, 0))
+
+        XCTAssertEqual(f.store.item(item.id), before)
+    }
+
+    func testExtendUntilIgnoresDecidedAndApprovedItems() throws {
+        let f = try makeFixture()
+        let bought = f.store.add(name: "Sofa", price: nil, note: nil, waitDays: 1)
+        let wanted = f.store.add(name: "Lamp", price: nil, note: nil, waitDays: 1)
+        f.store.decide(bought.id, .bought)
+        f.store.approve(wanted.id)
+        let items = f.store.items
+
+        f.store.extend(bought.id, until: TestDates.date(2026, 10, 20, 9, 0))
+        f.store.extend(wanted.id, until: TestDates.date(2026, 10, 20, 9, 0))
+
+        XCTAssertEqual(f.store.items, items)
+    }
+
     func testExtendIgnoresDecidedItems() throws {
         let f = try makeFixture()
         let item = f.store.add(name: "Sofa", price: nil, note: nil, waitDays: 1)

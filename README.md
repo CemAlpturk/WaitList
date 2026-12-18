@@ -30,7 +30,7 @@ Version 2.0 is a rewrite from scratch. Items saved by WaitList 1.x are imported 
 - **Flexible waiting periods**: Pick 7, 14, 30 or 90 days, or enter any number from 1 to 365. You choose the default from the four presets.
 - **Progress at a glance**: Every waiting item shows a thin progress bar and how many days are left.
 - **A reminder at the right time**: When the period ends, the item moves to a "Ready to decide" section and a macOS notification appears. The default time is 09:00, and you can change it.
-- **Decide your way**: **Skip it**, **Want it**, **Bought it** or **Wait 7 more days**, from the notification or from the popover. You can also decide early, edit an item, or delete it.
+- **Decide your way**: **Skip it**, **Want it**, **Bought it** or **Wait longer** (1 day, 3 days, 1 week, 2 weeks, 30 days or a day you pick), from the popover. The notification offers a one-click **Wait 7 more days**. You can also decide early, edit an item, or delete it.
 - **Approved, not bought yet**: **Want it** moves an item that survived the wait to an **Approved** list, for things you will buy but not today (waiting for a sale or payday). The list shows how long ago you approved each item and a "Planned" total.
 - **History with totals**: Every decision is kept. The history shows "Saved X · Spent Y", so you can see how much impulse money you did not spend.
 - **Nothing is deleted for you**: Items only leave the list when you delete them or clear the history. After deciding, you can undo for a few seconds.
@@ -82,7 +82,7 @@ WaitList needs **macOS 14 Sonoma or later**.
    - **Bought it**: You still wanted it and bought it.
    - **Wait 7 more days**: Not sure yet. The decision moves back by 7 days (counted from today if the item is already due).
 
-   Clicking the notification itself opens the popover. The same actions are on each item in **Ready to decide**: **Skip it**, **Want it** and **Bought it** are buttons, and a small **Not sure? Wait 7 more days** button sits right below them.
+   Clicking the notification itself opens the popover. The same actions are on each item in **Ready to decide**: **Skip it**, **Want it** and **Bought it** are buttons, and a small **Not sure? Wait longer** menu sits right below them. It offers 1 day, 3 days, 1 week, 2 weeks or 30 days, or **Pick a Date…**, which opens a calendar to choose any day up to a year ahead. You decide again on that day at your reminder time.
 
 5. **Buy What You Approved**: Approved items wait in the **Approved** section, below **Ready to decide**, with the one you approved longest ago first.
    - Each row says how long ago you approved it, and the section header shows the **Planned** total of their prices.
@@ -91,7 +91,7 @@ WaitList needs **macOS 14 Sonoma or later**.
 
 6. **Change Your Mind Early**: Use the **⋯** button on an item, or right-click it.
    - **Decide Now** to skip, approve or buy before the period ends.
-   - **Wait 7 more days** to extend it.
+   - **Wait Longer** to push the decision back by a preset amount or to a day you pick.
    - **Edit…** to change the name, price or note.
    - **Delete…** to remove it. WaitList asks you to confirm first.
 

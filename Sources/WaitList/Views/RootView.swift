@@ -7,6 +7,8 @@ enum Screen: Equatable {
     case list
     case add(editing: Item?)
     case settings
+    /// Picks a day to decide again on, for an item with no verdict yet.
+    case waitLonger(Item)
 }
 
 /// Which screen the popover shows. A shared object rather than view state so the menubar menu
@@ -51,6 +53,10 @@ struct RootView: View {
                     .transition(.slideFade(from: .trailing))
             case .settings:
                 SettingsScreen()
+                    .transition(.slideFade(from: .trailing))
+            case .waitLonger(let item):
+                WaitLongerScreen(item: item)
+                    .id(item.id)
                     .transition(.slideFade(from: .trailing))
             }
         }

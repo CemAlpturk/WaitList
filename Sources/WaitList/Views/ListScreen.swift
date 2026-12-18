@@ -286,9 +286,10 @@ struct ListScreen: View {
     private var actions: ItemActions {
         ItemActions(
             decide: decide,
-            extend: { item in
-                withAnimation(.snappy) { store.extend(item.id, byDays: NotificationPlan.extendDays) }
+            extend: { item, days in
+                withAnimation(.snappy) { store.extend(item.id, byDays: days) }
             },
+            pickWaitDate: { item in router.show(.waitLonger(item)) },
             approve: approve,
             unapprove: { item in
                 withAnimation(.snappy) {
